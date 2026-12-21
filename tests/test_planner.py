@@ -2,6 +2,7 @@ import itertools
 import json
 import random
 from dataclasses import replace
+from functools import partial
 
 import pytest
 from pydantic import ValidationError
@@ -30,11 +31,18 @@ def test_release_replay(policy):
     }
 
 
-def test_exact_recovery_and_conflict():
+@pytest.fixture(params=["indexed", "interval"])
+def solve(request):
+    return partial(optimize, formulation=request.param)
+
+
+def test_exact_recovery_and_conflict(solve):
     decision = next(d for d in replay(demo_scenario()).decisions if d.view.now == 40)
     view = decision.view
     request = Recovery("fine-tune", 180, 40, 150, 480)
-    solution = optimize(view, recovery=request)
+    unadjusted = solve(view)
+    assert next(a.end for a in unadjusted.plan.scheduled if a.job.id == "fine-tune") == 190
+    solution = solve(view, recovery=request)
     assert solution.plan.status == "optimal"
     assert sum((hi - lo) * w for lo, hi, w in solution.extra) == 1800
     assert solution.extra[0][0] == 60 and solution.extra[-1][1] == 70
@@ -44,9 +52,9 @@ def test_exact_recovery_and_conflict():
         "batch-eval": 210,
     }
     assert validate(replace(view, windows=solution.windows), solution.plan) == []
-    assert optimize(view, recovery=replace(request, max_extra_w=179)).plan.status == "infeasible"
-    assert optimize(view, recovery=request, limit=0).plan.status == "timeout"
-    assert optimize(view, limit=0).plan.status == "timeout-backfill"
+    assert solve(view, recovery=replace(request, max_extra_w=179)).plan.status == "infeasible"
+    assert solve(view, recovery=request, limit=0).plan.status == "timeout"
+    assert solve(view, limit=0).plan.status == "timeout-backfill"
 
 
 def test_earlier_decisions_are_isolated():
@@ -100,11 +108,11 @@ def test_backfill_protects_head():
     assert [a.start for a in greedy(view, "B").scheduled] == [10, 0]
 
 
-def test_mid_slot_cut_and_committed_excess():
+def test_mid_slot_cut_and_committed_excess(solve):
     fixed = Assignment(job("fixed"), 0, 5)
     window = Window(start_min=2, end_min=4, watts=3)
     view = View(0, 10, 5, 2, 10, (window,), (job("queued"),), (fixed,))
-    for plan in [greedy(view, "B"), optimize(view).plan]:
+    for plan in [greedy(view, "B"), solve(view).plan]:
         assert plan.scheduled[0].start == 5
         assert validate(view, plan) == [(2, 4, 1)]
     with pytest.raises(ValueError, match="new admission"):
@@ -113,13 +121,13 @@ def test_mid_slot_cut_and_committed_excess():
         validate(view, Plan((), (), "heuristic"))
 
 
-def test_impossible_cap_and_empty_queue():
+def test_impossible_cap_and_empty_queue(solve):
     view = View(0, 10, 5, 2, 0, (), (job("q"),), ())
-    assert optimize(view).plan.deferred == ("q",)
-    assert optimize(replace(view, queue=())).plan.scheduled == ()
+    assert solve(view).plan.deferred == ("q",)
+    assert solve(replace(view, queue=())).plan.scheduled == ()
 
 
-def test_optimizer_against_exhaustive_minute_oracle():
+def test_optimizer_against_exhaustive_minute_oracle(solve):
     rng = random.Random(17)
     for _ in range(12):
         jobs = tuple(
@@ -156,7 +164,7 @@ def test_optimizer_against_exhaustive_minute_oracle():
                     break
             else:
                 possible.append(score(starts))
-        result = optimize(view).plan
+        result = solve(view).plan
         assert result.status == "optimal"
         times = {a.job.id: a.start for a in result.scheduled}
         assert score([times.get(j.id, horizon) for j in jobs]) == min(possible)
@@ -178,12 +186,50 @@ def test_forecast_breach_and_realized_power_use_separate_inputs():
     assert metrics["critical_due"] == 1 and metrics["critical_on_time"] == 0
 
 
-def test_recovery_protects_other_critical_job():
+def test_recovery_protects_other_critical_job(solve):
     first, second = job("a", due=5, critical=True), job("b", due=5, critical=True)
     view = View(0, 10, 5, 1, 8, (), (first, second), ())
     request = Recovery("a", 5, 0, 5, 100)
-    assert optimize(view, recovery=request).plan.status == "optimal"
+    assert solve(view, recovery=request).plan.status == "optimal"
     assert (
-        optimize(view, recovery=replace(request, protected_ids=frozenset({"b"}))).plan.status
+        solve(view, recovery=replace(request, protected_ids=frozenset({"b"}))).plan.status
         == "infeasible"
     )
+
+
+def test_formulations_preserve_replan_and_rounding_objectives():
+    # Off-grid submission, a rounded duration, an impossible job due beyond the
+    # horizon and two interchangeable starts where stability decides the order.
+    jobs = (
+        job("a", duration=3, due=24).model_copy(update={"submission_min": 1}),
+        job("b", duration=4, due=24),
+        job("c", duration=30, due=55),
+    )
+    view = View(2, 20, 5, 1, 8, (), jobs, ())
+    previous = {"a": 10, "b": 5}
+    for formulation in ["indexed", "interval"]:
+        solution = optimize(view, previous=previous, formulation=formulation)
+        assert solution.plan.status == "optimal"
+        assert solution.plan.deferred == ("c",)
+        assert {a.job.id: (a.start, a.end) for a in solution.plan.scheduled} == {
+            "a": (10, 15),
+            "b": (5, 10),
+        }
+
+
+def test_recovery_covers_committed_deficit_before_admission(solve):
+    running = Assignment(job("training", watts=8), -2, 4)
+    view = View(
+        0,
+        10,
+        5,
+        2,
+        10,
+        (Window(start_min=1, end_min=3, watts=5),),
+        (job("target", watts=2, due=5),),
+        (running,),
+    )
+    request = Recovery("target", 5, 0, 5, 5)
+    result = solve(view, recovery=request)
+    assert result.plan.status == "optimal" and result.extra == ((1, 3, 5),)
+    assert solve(view, recovery=replace(request, max_extra_w=4)).plan.status == "infeasible"

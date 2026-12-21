@@ -37,10 +37,16 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 
 ### Resume here
 
-Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The next independent engineering task is to compare an optional-interval cumulative formulation against the current start-choice model on the same 50-job case, with repeated measurements and quality checks. Keep the exhaustive oracle and recovery tests as gates.
+Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The paired interval-model experiment is complete. The next independent solver task is to sweep the interval model's deterministic search allowance on the original workload and on a heterogeneous-watt workload where the cut binds. Measure the p95/wait trade-off and run the four-core reference check before changing the default.
 
 ### Performance diagnostic
 
-Run `uv run python scripts/profile_planning.py` for a seeded 50-job, eight-GPU, 24-hour scenario. An initial diagnostic produced a feasible incumbent with only five scheduled jobs before the deterministic search budget ran out. Supplying the backfill assignments as solver hints raised this to 50 in the measured run. The updated model took **8.44 seconds** on Windows, Python 3.12.16, Intel Core i5-13420H (12 logical CPUs), with one solver worker. Solver calls took 5.57 seconds and construction, validation and other Python work took 2.87 seconds. This single measurement exceeded two seconds. The SRS four-core p95 target still needs a repeated, hardware-controlled test.
+The original single-run diagnostic used a seeded 50-job, eight-GPU, 24-hour scenario. An initial diagnostic produced a feasible incumbent with only five scheduled jobs before the deterministic search budget ran out. Supplying the backfill assignments as solver hints raised this to 50 in the measured run. The updated model took **8.44 seconds** on Windows, Python 3.12.16, Intel Core i5-13420H (12 logical CPUs), with one solver worker. Solver calls took 5.57 seconds and construction, validation and other Python work took 2.87 seconds. This single measurement exceeded two seconds. The SRS four-core p95 target still needs a repeated, hardware-controlled test.
 
 Local verification finished with **18 passing tests** and clean Ruff checks. The rebuilt offline Linux container reproduced the same fixture. GitHub Actions awaits a future authorized push.
+
+### Paired solver experiment
+
+On the same 50-job workload, the interval formulation reduced measured p95 from 11.62 s to 4.53 s over 20 paired repetitions. Planned wait fell from 17,235 to 13,255 job-minutes. Both produced validated schedules with 50 on time, including five critical jobs. Both proved the 180 W, ten-minute recovery on the separate release fixture. The two-second target remains open.
+
+Reproduce with `uv run --locked python scripts/profile_planning.py --pairs 20`. The full suite passed 26 tests, and the demo CLI reproduced the expected recovery. See the [experiment decision and protocol](decisions/0002-interval-solver-experiment.md) and [per-run samples](experiments/solver-latency.csv).
