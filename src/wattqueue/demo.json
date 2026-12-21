@@ -1,0 +1,87 @@
+{
+  "version": "1",
+  "source": "Original synthetic release scenario; scripted forecasts and constant active watts",
+  "epoch_utc": "2026-01-01T13:30:00Z",
+  "pool_gpus": 8,
+  "base_w": 2400,
+  "horizon_min": 240,
+  "slot_min": 5,
+  "windows": [
+    {
+      "start_min": 30,
+      "end_min": 150,
+      "watts": 1920
+    }
+  ],
+  "jobs": [
+    {
+      "id": "training",
+      "gpus": 4,
+      "estimate_w": 1100,
+      "estimate_min": 70,
+      "deadline_min": 240,
+      "critical": false,
+      "started_min": -30,
+      "submission_min": -30
+    },
+    {
+      "id": "fine-tune",
+      "gpus": 4,
+      "estimate_w": 1000,
+      "estimate_min": 120,
+      "deadline_min": 180,
+      "critical": true,
+      "started_min": null,
+      "submission_min": 0
+    },
+    {
+      "id": "short-eval",
+      "gpus": 2,
+      "estimate_w": 400,
+      "estimate_min": 30,
+      "deadline_min": 60,
+      "critical": false,
+      "started_min": null,
+      "submission_min": 0
+    },
+    {
+      "id": "batch-eval",
+      "gpus": 4,
+      "estimate_w": 1000,
+      "estimate_min": 60,
+      "deadline_min": 210,
+      "critical": false,
+      "started_min": null,
+      "submission_min": 0
+    }
+  ],
+  "outcomes": [
+    {
+      "job_id": "training",
+      "duration_min": 100,
+      "active_w": 1100
+    },
+    {
+      "job_id": "fine-tune",
+      "duration_min": 120,
+      "active_w": 1000
+    },
+    {
+      "job_id": "short-eval",
+      "duration_min": 30,
+      "active_w": 400
+    },
+    {
+      "job_id": "batch-eval",
+      "duration_min": 60,
+      "active_w": 1000
+    }
+  ],
+  "observations": [
+    {
+      "at_min": 40,
+      "job_id": "training",
+      "expected_end_min": 70
+    }
+  ]
+}
