@@ -21,11 +21,11 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 | Stage | Status and evidence |
 | --- | --- |
 | M1 | Replay, typed scenario, synthetic fixture, strict EDF and aggregate source inventory verified. See [DATA.md](DATA.md) for the 44,997 rows surviving the quality gates, assumptions and missing coverage. Research normalization and use permission are distinct from this inventory. |
-| M2 | Fixture schedules, independent interval checks, protected critical deadlines, infeasible bounded recovery, interrupted solver fallback and tiny exhaustive cases exercised. The release recovery is optimal on the fixture. A reference-machine p95 study, stability under large bursts and arbitrary forced-start explanations still need work. |
+| M2 | Fixture schedules, independent interval checks, protected critical deadlines, infeasible bounded recovery, interrupted solver fallback and tiny exhaustive cases exercised. The release recovery is optimal on the fixture. The four-core affinity study met the two-second target on two synthetic queues. Stability across independent bursts and arbitrary forced-start explanations still need work. |
 | M3 | Partial. CPU LightGBM, group baselines, split/censor logic, upper calibration, conditional residuals and C/D/E wiring exercised on synthetic Parquet. MIT remains the target by operator decision. Historical training, grouped held-out errors and failure analysis await permission and normalization. |
 | M4 | Post-run deadline, backlog and realized excess-power integration implemented. Frozen experiments, complete metrics, block bootstrap and comparison exports remain open. |
 | M5 | CLI exposes the local replay and recovery. API, retry-safe persistent plan history and operator UI remain open. |
-| M6 | Local Git initialized, dependencies locked, CI workflow authored and offline Docker demo exercised. Hosted CI, full benchmark exports, clean-checkout verification and release presentation remain open. |
+| M6 | Local Git initialized, dependencies locked, CI workflow authored and offline Docker demo exercised. The hosted backend checks passed for commit 92d7b5c. Full benchmark exports, clean-checkout verification and release presentation remain open. |
 
 ### Verification commands
 
@@ -37,16 +37,22 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 
 ### Resume here
 
-Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The paired interval-model experiment is complete. The next independent solver task is to sweep the interval model's deterministic search allowance on the original workload and on a heterogeneous-watt workload where the cut binds. Measure the p95/wait trade-off and run the four-core reference check before changing the default.
+Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The four-core sweep is complete. Freeze the interval allowance at 0.2 for the next experiment and compare with 1.0 on new workload seeds, including tight deadlines and mixed running/queued states, before selecting an application default.
 
 ### Performance diagnostic
 
 The original single-run diagnostic used a seeded 50-job, eight-GPU, 24-hour scenario. An initial diagnostic produced a feasible incumbent with only five scheduled jobs before the deterministic search budget ran out. Supplying the backfill assignments as solver hints raised this to 50 in the measured run. The updated model took **8.44 seconds** on Windows, Python 3.12.16, Intel Core i5-13420H (12 logical CPUs), with one solver worker. Solver calls took 5.57 seconds and construction, validation and other Python work took 2.87 seconds. This single measurement exceeded two seconds. The SRS four-core p95 target still needs a repeated, hardware-controlled test.
 
-Local verification finished with **18 passing tests** and clean Ruff checks. The rebuilt offline Linux container reproduced the same fixture. GitHub Actions awaits a future authorized push.
+Local verification finished with **18 passing tests** and clean Ruff checks. The rebuilt offline Linux container reproduced the same fixture. The subsequent paired-comparison push passed GitHub Actions.
 
 ### Paired solver experiment
 
 On the same 50-job workload, the interval formulation reduced measured p95 from 11.62 s to 4.53 s over 20 paired repetitions. Planned wait fell from 17,235 to 13,255 job-minutes. Both produced validated schedules with 50 on time, including five critical jobs. Both proved the 180 W, ten-minute recovery on the separate release fixture. The two-second target remains open.
 
 Reproduce with `uv run --locked python scripts/profile_planning.py --pairs 20`. The full suite passed 26 tests, and the demo CLI reproduced the expected recovery. See the [experiment decision and protocol](decisions/0002-interval-solver-experiment.md) and [per-run samples](experiments/solver-latency.csv).
+
+### Four-core binding-cut sweep
+
+The process was pinned to four verified physical cores. The uncut control exceeded the reduced allowance by up to 445 W. At 0.2 deterministic time units the interval planner achieved 1.108 s p95 under the binding cut with the same job starts as the 3.575 s full-budget run. All 50 jobs met their deadlines, including all five critical jobs. On the original workload the 0.2 run achieved 0.969 s p95. The selected allowance also proved the 180 W recovery. The full suite passed 26 tests and lint and formatting checks passed.
+
+Run `uv run --locked python scripts/sweep_interval.py --rounds 20` on 64-bit Windows. See the [sweep protocol and results](experiments/interval-budget.md) and [individual measurements](experiments/interval-budget-samples.csv).

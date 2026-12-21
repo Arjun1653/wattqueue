@@ -42,7 +42,7 @@ def workload() -> View:
     )
 
 
-def measure(view: View, formulation: str) -> dict:
+def measure(view: View, formulation: str, *, limit: float = 1.0) -> dict:
     solve_seconds = 0.0
     solve = cp_model.CpSolver.solve
 
@@ -56,7 +56,7 @@ def measure(view: View, formulation: str) -> dict:
 
     start = perf_counter()
     with patch.object(cp_model.CpSolver, "solve", timed_solve):
-        solution = optimize(view, formulation=formulation)
+        solution = optimize(view, formulation=formulation, limit=limit)
     breaches = validate(view, solution.plan)
     elapsed = perf_counter() - start
     if breaches:
@@ -64,6 +64,7 @@ def measure(view: View, formulation: str) -> dict:
     plan = solution.plan
     starts = {a.job.id: a.start for a in plan.scheduled}
     ends = {a.job.id: a.end for a in plan.scheduled}
+    waits = sorted(starts.get(j.id, view.horizon) - j.submission_min for j in view.queue)
     quality = {
         "status": plan.status,
         "scheduled": len(starts),
@@ -76,7 +77,8 @@ def measure(view: View, formulation: str) -> dict:
             max(0, ends.get(j.id, view.horizon + j.estimate_min) - j.deadline_min)
             for j in view.queue
         ),
-        "wait_min": sum(starts.get(j.id, view.horizon) - j.submission_min for j in view.queue),
+        "wait_min": sum(waits),
+        "p95_wait_min": waits[ceil(0.95 * len(waits)) - 1] if waits else 0,
         "schedule_sha256": sha256(json.dumps(starts, sort_keys=True).encode()).hexdigest(),
     }
     return {
