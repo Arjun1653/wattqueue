@@ -25,7 +25,7 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 | M3 | Partial. CPU LightGBM, group baselines, split/censor logic, upper calibration, conditional residuals and C/D/E wiring exercised on synthetic Parquet. MIT remains the target by operator decision. Historical training, grouped held-out errors and failure analysis await permission and normalization. |
 | M4 | Post-run deadline, backlog and realized excess-power integration implemented. Frozen experiments, complete metrics, block bootstrap and comparison exports remain open. |
 | M5 | CLI exposes the local replay and recovery. API, retry-safe persistent plan history and operator UI remain open. |
-| M6 | Local Git initialized, dependencies locked, CI workflow authored and offline Docker demo exercised. The hosted backend checks passed for commit 92d7b5c. Full benchmark exports, clean-checkout verification and release presentation remain open. |
+| M6 | Local Git initialized, dependencies locked, CI workflow authored and offline Docker demo exercised. The hosted backend checks passed for sweep commit 61502bc. Full benchmark exports, clean-checkout verification and release presentation remain open. |
 
 ### Verification commands
 
@@ -37,7 +37,7 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 
 ### Resume here
 
-Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The four-core sweep is complete. Freeze the interval allowance at 0.2 for the next experiment and compare with 1.0 on new workload seeds, including tight deadlines and mixed running/queued states, before selecting an application default.
+Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. Next, instrument search progress by objective stage on the failing queues, including the loss of six deadlines on seed 31004 and the two additional deferrals on seed 31017. Use a separate seed panel to validate any revised search policy.
 
 ### Performance diagnostic
 
@@ -56,3 +56,9 @@ Reproduce with `uv run --locked python scripts/profile_planning.py --pairs 20`. 
 The process was pinned to four verified physical cores. The uncut control exceeded the reduced allowance by up to 445 W. At 0.2 deterministic time units the interval planner achieved 1.108 s p95 under the binding cut with the same job starts as the 3.575 s full-budget run. All 50 jobs met their deadlines, including all five critical jobs. On the original workload the 0.2 run achieved 0.969 s p95. The selected allowance also proved the 180 W recovery. The full suite passed 26 tests and lint and formatting checks passed.
 
 Run `uv run --locked python scripts/sweep_interval.py --rounds 20` on 64-bit Windows. See the [sweep protocol and results](experiments/interval-budget.md) and [individual measurements](experiments/interval-budget-samples.csv).
+
+### Fresh-seed confirmation
+
+Compared frozen 0.2 and 1.0 interval allowances on 24 mixed running/queued workloads with tighter deadlines and a verified four-core affinity. The 0.2 plan reached 2.200 s p95 against 6.582 s at 1.0. It preserved critical on-time job IDs across all seeds but lost 39 other reference on-time jobs and gained 11. Pooled p95 wait rose from 680 to 720 minutes. This limits the favorable conclusion from the original sweep to its tested workloads.
+
+Run `uv run --locked python scripts/validate_interval_budget.py` on 64-bit Windows. All 26 existing tests passed. Independent recalculation from the per-job output confirmed deadline, deferral and wait counts and both latency percentiles. See the [results and protocol](experiments/mixed-queue-validation.md).

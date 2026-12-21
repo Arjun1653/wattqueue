@@ -42,7 +42,9 @@ def workload() -> View:
     )
 
 
-def measure(view: View, formulation: str, *, limit: float = 1.0) -> dict:
+def measure(
+    view: View, formulation: str, *, limit: float = 1.0, include_starts: bool = False
+) -> dict:
     solve_seconds = 0.0
     solve = cp_model.CpSolver.solve
 
@@ -87,6 +89,7 @@ def measure(view: View, formulation: str, *, limit: float = 1.0) -> dict:
         "solver_s": solve_seconds,
         "other_s": elapsed - solve_seconds,
         "quality": quality,
+        **({"starts": starts} if include_starts else {}),
     }
 
 
