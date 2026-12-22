@@ -96,3 +96,45 @@ def test_arrivals_share_release_budget_and_cannot_displace_critical_parent(monke
     assert arrival_locks(extended, parent, locked) == (*locked, Assignment(later, 20, 25))
     blocked = replace(view, queue=(parents[3], second), now=15)
     assert arrival_locks(blocked, parent, locked[-1:]) == locked[-1:]
+
+
+def test_multi_critical_burst_changes_only_arrival_priorities(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from multi_critical_experiment import multi_critical_event
+    from reservation_experiment import event
+
+    original, original_parent, single = event(33000)
+    before, parent, multi = multi_critical_event(33000)
+    assert (before, parent) == (original, original_parent)
+    assert replace(multi, queue=single.queue) == single
+    for prior, revised in zip(single.queue, multi.queue, strict=True):
+        if prior.id in {"queued-41", "queued-42"}:
+            assert not prior.critical and revised == prior.model_copy(update={"critical": True})
+        else:
+            assert revised == prior
+
+
+def test_worst_displacement_counts_ties_and_horizon_wait(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from summarize_critical_arrivals import burst_tradeoffs
+
+    def moved(key, original, revised, wait):
+        return {
+            "id": key,
+            "critical": False,
+            "cohort": "protected",
+            "protected_wait": original,
+            "arrival_first_wait": wait,
+            "arrival_first_start": revised,
+            "arrival_first_on": False,
+            "protected_on": True,
+            "unprotected_on": False,
+            "reference_on": True,
+        }
+
+    rows = [moved("deferred", 10, None, 100), moved("late", 5, 95, 95), moved("small", 5, 10, 10)]
+    stats = burst_tradeoffs(rows, rows)
+    assert stats["worst_delay_min"] == 90
+    assert [j["id"] for j in stats["worst_jobs"]] == ["deferred", "late"]
+    assert stats["displaced_deferred"] == 1
+    assert stats["deadline_changes"]["protected"]["ordinary"] == {"gained": 0, "lost": 3}

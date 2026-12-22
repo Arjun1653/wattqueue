@@ -37,7 +37,7 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 
 ### Resume here
 
-Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. Bounded release met the frozen single-critical-arrival criteria. Next, freeze a panel with multiple critical arrivals competing in the same burst and measure the worst delay to a displaced job before considering any default change.
+Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. Bounded release met the single-critical-arrival criteria but missed 13 critical arrivals on the three-critical-arrival panel. Next, use the recorded failures to diagnose whether the shared release limit, placement order, or residual scheduling drives each miss. Evaluate the price of limiting individual displacement before testing any revised rule on another fresh panel.
 
 ### Performance diagnostic
 
@@ -76,3 +76,7 @@ On 24 synthetic overrun-and-arrival workloads, protected 0.1 reached 0.928 s p95
 ### Critical arrivals with bounded reservation release
 
 The [fresh-seed study and paired exports](experiments/critical-arrival-results.md) cover 24 events and 192 calls. Bounded release met all 24 critical-arrival deadlines versus 16 under full protection. It retained 808/816 selected exact starts, including all 82 critical promises, at 1.009 s p95. All eight displaced ordinary jobs missed their deadlines. The full suite passed 32 tests. The rule is experimental.
+
+### Three critical arrivals per burst
+
+The [frozen panel, results and exports](experiments/multi-critical-results.md) cover seeds 35001–35024. Bounded release met 59/72 critical-arrival deadlines versus 35 under full protection and 72 under both unprotected comparators. It kept 797/820 exact starts, including all 86 critical parent promises, at 1.821 s p95. Of 23 displaced jobs, 21 missed their deadlines. The worst moved 685 minutes later and finished 585 minutes late. The critical-arrival criterion failed. The full suite passed 34 tests, and Ruff lint and formatting passed.

@@ -12,17 +12,47 @@ ARMS = ("arrival_first", "protected", "unprotected", "reference")
 SEEDS = range(34001, 34025)
 
 
-def analyze(raw: Path, out: Path):
+def burst_tradeoffs(jobs, moved):
+    def cohort(job):
+        if job["critical"]:
+            return "critical_arrival" if job["cohort"] == "arrival" else "other_critical"
+        return "ordinary"
+
+    changes = {}
+    for arm in ARMS[1:]:
+        changes[arm] = {}
+        for name in ("critical_arrival", "other_critical", "ordinary"):
+            group = [j for j in jobs if cohort(j) == name]
+            changes[arm][name] = {
+                "gained": sum(j["arrival_first_on"] and not j[f"{arm}_on"] for j in group),
+                "lost": sum(j[f"{arm}_on"] and not j["arrival_first_on"] for j in group),
+            }
+
+    delays = [j["arrival_first_wait"] - j["protected_wait"] for j in moved]
+    worst = max(delays, default=None)
+    return {
+        "deadline_changes": changes,
+        "displaced": len(moved),
+        "displaced_missed": sum(not j["arrival_first_on"] for j in moved),
+        "displaced_deferred": sum(j["arrival_first_start"] is None for j in moved),
+        "worst_delay_min": worst,
+        "worst_jobs": [j for j, delay in zip(moved, delays, strict=True) if delay == worst],
+    }
+
+
+def analyze(raw: Path, out: Path, *, multi_critical: bool = False):
+    seeds = range(35001, 35025) if multi_critical else SEEDS
+    prefix = "multi-critical" if multi_critical else "critical-arrival"
     affinity, *records = map(json.loads, raw.read_text(encoding="utf-8-sig").splitlines())
     parents = {r["seed"]: r for r in records if "jobs" in r}
     calls = [r for r in records if "arm" in r]
     paired = {(r["seed"], r["arm"], r["repeat"]): r for r in calls}
-    expected = {(s, a, n) for s in SEEDS for a in ARMS for n in (1, 2)}
+    expected = {(s, a, n) for s in seeds for a in ARMS for n in (1, 2)}
     if (
-        set(parents) != set(SEEDS)
+        set(parents) != set(seeds)
         or set(paired) != expected
         or len(calls) != len(expected)
-        or len(records) != len(SEEDS) + len(expected)
+        or len(records) != len(seeds) + len(expected)
     ):
         raise ValueError("incomplete or duplicate panel")
     jobs = []
@@ -36,6 +66,15 @@ def analyze(raw: Path, out: Path):
         orders.append(order)
         if len({j["id"] for j in parent["jobs"]}) != len(parent["jobs"]):
             raise ValueError(f"duplicate job for {seed}")
+        if multi_critical:
+            burst = [j for j in parent["jobs"] if j["cohort"] == "arrival"]
+            critical_ids = {j["id"] for j in burst if j["critical"]}
+            if (
+                len(burst) != 8
+                or any(j["submission"] != 5 for j in burst)
+                or critical_ids != {"queued-40", "queued-41", "queued-42"}
+            ):
+                raise ValueError(f"unexpected critical burst for {seed}")
         for arm in ARMS:
             first, second = (paired[seed, arm, n] for n in (1, 2))
             for key in ("starts", "quality", "committed_breaches"):
@@ -106,9 +145,9 @@ def analyze(raw: Path, out: Path):
         and not any(j["critical"] for j in moved),
         "latency": new["p95_s"] <= 2,
     }
-    write_rows(out / "critical-arrival-jobs.csv", jobs)
+    write_rows(out / f"{prefix}-jobs.csv", jobs)
     write_rows(
-        out / "critical-arrival-samples.csv",
+        out / f"{prefix}-samples.csv",
         [
             {k: v for k, v in r.items() if k not in ("starts", "quality")} | r["quality"]
             for r in calls
@@ -125,6 +164,7 @@ def analyze(raw: Path, out: Path):
         "scores": scores,
         "comparisons": comparisons,
         "gates": gates,
+        **(burst_tradeoffs(jobs, moved) if multi_critical else {}),
     }
 
 
@@ -132,5 +172,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("raw", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument(
+        "--multi-critical", action="store_true", help="score frozen seeds 35001–35024"
+    )
     args = parser.parse_args()
-    print(json.dumps(analyze(args.raw, args.out), indent=2))
+    print(json.dumps(analyze(args.raw, args.out, multi_critical=args.multi_critical), indent=2))

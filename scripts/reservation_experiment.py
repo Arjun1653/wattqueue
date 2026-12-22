@@ -130,8 +130,8 @@ def replan(view: View, *, formulation: str, limit: float, arm: str, parent: Plan
     return replace(sol, plan=combined)
 
 
-def run_case(seed, record_parent=False):
-    before, parent, view = event(seed)
+def run_case(seed, record_parent=False, *, build_event=event):
+    before, parent, view = build_event(seed)
     if record_parent:
         locked = {a.job.id for a in reservations(view, parent)}
         starts = previous_starts(view, parent)
@@ -172,9 +172,9 @@ def run_case(seed, record_parent=False):
     return view, parent
 
 
-def run_panel(first_seed, arms):
+def run_panel(first_seed, arms, *, build_event=event):
     print(json.dumps({"affinity": pin_four_cores()}), flush=True)
-    v, p = run_case(first_seed - 1)
+    v, p = run_case(first_seed - 1, build_event=build_event)
     for arm in arms:
         measure(
             v,
@@ -184,7 +184,7 @@ def run_panel(first_seed, arms):
             allow_committed_breaches=True,
         )
     seeds = list(range(first_seed, first_seed + 24))
-    cases = {s: run_case(s, True) for s in seeds}
+    cases = {s: run_case(s, True, build_event=build_event) for s in seeds}
     rng = Random(8807)
     orders = list(permutations(arms))
     orders *= len(seeds) // len(orders)
