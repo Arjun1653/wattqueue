@@ -45,6 +45,8 @@ def optimize(
     previous: dict[str, int] | None = None,
     limit: float = 1.0,
     formulation: Literal["indexed", "interval"] = "indexed",
+    initial_plan: Plan | None = None,
+    trace: Callable[[str, cp_model.CpSolver, Plan | None], None] | None = None,
 ) -> Solution:
     """limit is a shared deterministic search-time budget across objective stages."""
     if limit < 0:
@@ -56,7 +58,13 @@ def optimize(
         or recovery.max_extra_w < 0
     ):
         raise ValueError("invalid recovery target, adjustment window or watt limit")
-    seed = None if recovery else greedy(view, "B")
+    if initial_plan is not None and recovery:
+        raise ValueError("initial_plan is supported only for ordinary planning")
+    if initial_plan is not None:
+        validate(view, initial_plan)
+        seed = initial_plan
+    else:
+        seed = None if recovery else greedy(view, "B")
     model = cp_model.CpModel()
     if formulation == "indexed":
         encoding = _indexed(model, view, jobs, recovery, previous, seed)
@@ -75,11 +83,24 @@ def optimize(
     solver.parameters.num_search_workers = 1
     incumbent = None
     remaining = limit
-    for objective in [obj for obj in objectives if not isinstance(obj, int)] or [0]:
+    names = (["extra_watt_minutes", "peak_extra_w"] if margins else []) + [
+        "critical_misses",
+        "misses",
+        "lateness",
+        "wait",
+        "changes",
+        *(f"start:{j.id}" for j in jobs),
+    ]
+    stages = [
+        (name, obj) for name, obj in zip(names, objectives, strict=True) if not isinstance(obj, int)
+    ]
+    for name, objective in stages or [("feasibility", 0)]:
         model.minimize(objective)
         solver.parameters.max_deterministic_time = max(0.0, remaining)
         status = solver.solve(model)
         remaining -= solver.response_proto.deterministic_time
+        if trace and status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            trace(name, solver, None)
         if status == cp_model.INFEASIBLE and incumbent is None:
             return Solution(
                 Plan((), tuple(j.id for j in jobs), "infeasible", "required constraint conflict"),
@@ -97,7 +118,8 @@ def optimize(
                     view.windows,
                     (),
                 )
-            fallback = replace(seed, status="timeout-backfill", reason="no solver incumbent")
+            status = "timeout-hint" if initial_plan is not None else "timeout-backfill"
+            fallback = replace(seed, status=status, reason="no solver incumbent")
             validate(view, fallback)
             return Solution(fallback, view.windows, ())
         extra = tuple((lo, hi, solver.value(x)) for lo, hi, x in margins if solver.value(x))
@@ -111,6 +133,8 @@ def optimize(
         )
         plan = encoding.read_plan(solver)
         validate(replace(view, windows=windows), plan)
+        if trace:
+            trace(name, solver, plan)
         incumbent = Solution(plan, windows, extra)
         if status == cp_model.FEASIBLE:
             return incumbent

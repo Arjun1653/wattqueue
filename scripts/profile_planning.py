@@ -43,7 +43,12 @@ def workload() -> View:
 
 
 def measure(
-    view: View, formulation: str, *, limit: float = 1.0, include_starts: bool = False
+    view: View,
+    formulation: str,
+    *,
+    limit: float = 1.0,
+    include_starts: bool = False,
+    planner=optimize,
 ) -> dict:
     solve_seconds = 0.0
     solve = cp_model.CpSolver.solve
@@ -58,7 +63,7 @@ def measure(
 
     start = perf_counter()
     with patch.object(cp_model.CpSolver, "solve", timed_solve):
-        solution = optimize(view, formulation=formulation, limit=limit)
+        solution = planner(view, formulation=formulation, limit=limit)
     breaches = validate(view, solution.plan)
     elapsed = perf_counter() - start
     if breaches:
@@ -69,6 +74,7 @@ def measure(
     waits = sorted(starts.get(j.id, view.horizon) - j.submission_min for j in view.queue)
     quality = {
         "status": plan.status,
+        "reason": plan.reason,
         "scheduled": len(starts),
         "deferred": len(plan.deferred),
         "on_time": sum(j.id in ends and ends[j.id] <= j.deadline_min for j in view.queue),

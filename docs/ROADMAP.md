@@ -37,7 +37,7 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 
 ### Resume here
 
-Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. Next, instrument search progress by objective stage on the failing queues, including the loss of six deadlines on seed 31004 and the two additional deferrals on seed 31017. Use a separate seed panel to validate any revised search policy.
+Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. The stage traces and frozen-candidate validation are complete. Next, test protecting selected on-time reservations when replanning under a latency budget, measuring which unprotected jobs absorb delay. Freeze the protection rule before opening another seed panel.
 
 ### Performance diagnostic
 
@@ -62,3 +62,9 @@ Run `uv run --locked python scripts/sweep_interval.py --rounds 20` on 64-bit Win
 Compared frozen 0.2 and 1.0 interval allowances on 24 mixed running/queued workloads with tighter deadlines and a verified four-core affinity. The 0.2 plan reached 2.200 s p95 against 6.582 s at 1.0. It preserved critical on-time job IDs across all seeds but lost 39 other reference on-time jobs and gained 11. Pooled p95 wait rose from 680 to 720 minutes. This limits the favorable conclusion from the original sweep to its tested workloads.
 
 Run `uv run --locked python scripts/validate_interval_budget.py` on 64-bit Windows. All 26 existing tests passed. Independent recalculation from the per-job output confirmed deadline, deferral and wait counts and both latency percentiles. See the [results and protocol](experiments/mixed-queue-validation.md).
+
+### Stage traces and deadline-aware initial scheduling
+
+Both diagnostic cases exhaust the ordinary-miss objective before reaching lateness or waiting. A constructive hint and a feasible completion pass at allowance 0.1 eliminated deferrals and restored the eight diagnostic jobs' deadlines. On independent seeds 32001–32024 the candidate reached 1.390 s p95 (0/48 over two seconds). It met 1,021 deadlines and deferred no jobs. The original 1.0 comparator met 1,028 and deferred 32. Critical on-time identities matched. Strict overall deadline preservation failed; the candidate remains experimental. All 28 tests passed, including stage reporting and validated-hint fallback. GitHub Actions passed for the published fresh-seed study at `ef0622c`.
+
+See the [diagnosis, experiment commands and results](experiments/solver-stage-diagnosis.md).

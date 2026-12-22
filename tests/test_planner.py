@@ -233,3 +233,34 @@ def test_recovery_covers_committed_deficit_before_admission(solve):
     result = solve(view, recovery=request)
     assert result.plan.status == "optimal" and result.extra == ((1, 3, 5),)
     assert solve(view, recovery=replace(request, max_extra_w=4)).plan.status == "infeasible"
+
+
+def test_validated_hint_and_trace_on_interruption():
+    view = View(0, 10, 5, 2, 8, (), (job("a", critical=True),), ())
+    seed = greedy(view, "B")
+    stages = []
+    result = optimize(
+        view,
+        formulation="interval",
+        initial_plan=seed,
+        limit=0,
+        trace=lambda name, solver, plan: stages.append((name, plan)),
+    )
+    assert result.plan.status == "timeout-hint"
+    assert result.plan.scheduled == seed.scheduled
+    assert stages == [("critical_misses", None)]
+    with pytest.raises(ValueError, match="lost"):
+        optimize(view, initial_plan=replace(seed, scheduled=()))
+
+
+def test_stage_trace_matches_returned_schedule():
+    view = View(0, 10, 5, 2, 8, (), (job("a", critical=True),), ())
+    stages = {}
+    result = optimize(
+        view,
+        formulation="interval",
+        trace=lambda name, solver, plan: stages.update({name: plan}),
+    )
+    assert result.plan.status == "optimal"
+    assert list(stages) == ["critical_misses", "misses", "lateness", "wait", "start:a"]
+    assert stages["start:a"].scheduled == result.plan.scheduled
