@@ -37,7 +37,7 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 
 ### Resume here
 
-Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. The reservation-protection experiment is complete; investigate protecting newly arriving critical work without unacceptable disruption to prior promises before proposing any default change. Freeze a new rule and fresh seed panel before evaluating it.
+Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. Bounded release met the frozen single-critical-arrival criteria. Next, freeze a panel with multiple critical arrivals competing in the same burst and measure the worst delay to a displaced job before considering any default change.
 
 ### Performance diagnostic
 
@@ -72,3 +72,7 @@ See the [diagnosis, experiment commands and results](experiments/solver-stage-di
 ### Reservation protection through replanning
 
 On 24 synthetic overrun-and-arrival workloads, protected 0.1 reached 0.928 s p95 and retained all 801 selected exact starts and deadlines. Compared with unprotected 0.1, it gained 48 and lost 114 planned deadlines, including 13 critical arrivals lost. The original 1.0 reference met 78 more deadlines net but took 6.273 s p95 and deferred 61 jobs. One seed has an unavoidable committed power breach after the overrun; no new admission may overlap it. The full suite passed 31 tests and Ruff passed. The default planner was not changed. See the [protocol, cohort trade-offs and linked samples](experiments/reservation-protection.md).
+
+### Critical arrivals with bounded reservation release
+
+The [fresh-seed study and paired exports](experiments/critical-arrival-results.md) cover 24 events and 192 calls. Bounded release met all 24 critical-arrival deadlines versus 16 under full protection. It retained 808/816 selected exact starts, including all 82 critical promises, at 1.009 s p95. All eight displaced ordinary jobs missed their deadlines. The full suite passed 32 tests. The rule is experimental.

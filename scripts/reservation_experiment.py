@@ -4,7 +4,7 @@ import json
 import sys
 from dataclasses import replace
 from functools import partial
-from itertools import permutations
+from itertools import combinations, permutations
 from random import Random
 
 from interval_hint import candidate
@@ -13,7 +13,7 @@ from sweep_interval import pin_four_cores
 from validate_interval_budget import mixed_view
 
 from wattqueue.optimizer import Solution, optimize
-from wattqueue.planning import Assignment, Plan, View, fits
+from wattqueue.planning import Assignment, Plan, View, candidates, fits
 from wattqueue.validation import validate
 
 ARMS = ("protected", "unprotected", "reference")
@@ -60,15 +60,56 @@ def previous_starts(view: View, parent: Plan) -> dict[str, int]:
     return {a.job.id: a.start for a in parent.scheduled if a.job.id in ids}
 
 
+def arrival_locks(view: View, parent: Plan, locked: tuple[Assignment, ...]):
+    old = {a.job.id for a in parent.scheduled} | set(parent.deferred)
+    arrivals = sorted(
+        (j for j in view.queue if j.critical and j.id not in old),
+        key=lambda j: (j.deadline_min, j.id),
+    )
+    remaining = list(locked)
+    budget = 2
+    for job in arrivals:
+        options = []
+        for pick in candidates(view, job, view.now):
+            if pick.end > job.deadline_min:
+                break
+            overlaps = sorted(
+                (
+                    a
+                    for a in remaining
+                    if not a.job.critical and a.start < pick.end and pick.start < a.end
+                ),
+                key=lambda a: a.job.id,
+            )
+            options.append((pick, overlaps))
+        for count in range(budget + 1):
+            placed = False
+            for pick, overlaps in options:
+                for release in combinations(overlaps, count):
+                    kept = [a for a in remaining if a not in release]
+                    if fits(view, pick, [*view.running, *kept]):
+                        remaining = [*kept, pick]
+                        budget -= count
+                        placed = True
+                        break
+                if placed:
+                    break
+            if placed:
+                break
+    return tuple(remaining)
+
+
 def replan(view: View, *, formulation: str, limit: float, arm: str, parent: Plan) -> Solution:
     previous = previous_starts(view, parent)
     if arm == "reference":
         return optimize(view, formulation=formulation, limit=limit, previous=previous)
     if arm == "unprotected":
         return candidate(view, formulation=formulation, limit=limit, previous=previous)
-    if arm != "protected":
+    if arm not in ("protected", "arrival_first"):
         raise ValueError(arm)
     locked = reservations(view, parent)
+    if arm == "arrival_first":
+        locked = arrival_locks(view, parent, locked)
     ids = {a.job.id for a in locked}
     residual = replace(
         view,
@@ -131,10 +172,10 @@ def run_case(seed, record_parent=False):
     return view, parent
 
 
-def main():
+def run_panel(first_seed, arms):
     print(json.dumps({"affinity": pin_four_cores()}), flush=True)
-    v, p = run_case(33000)
-    for arm in ARMS:
+    v, p = run_case(first_seed - 1)
+    for arm in arms:
         measure(
             v,
             "interval",
@@ -142,16 +183,17 @@ def main():
             planner=partial(replan, arm=arm, parent=p),
             allow_committed_breaches=True,
         )
-    seeds = list(range(33001, 33025))
+    seeds = list(range(first_seed, first_seed + 24))
     cases = {s: run_case(s, True) for s in seeds}
     rng = Random(8807)
-    orders = list(permutations(ARMS)) * 4
+    orders = list(permutations(arms))
+    orders *= len(seeds) // len(orders)
     rng.shuffle(orders)
     for rep in (1, 2):
         rng.shuffle(seeds)
         for seed in seeds:
             view, parent = cases[seed]
-            order = orders[seed - 33001]
+            order = orders[seed - first_seed]
             for arm in order if rep == 1 else reversed(order):
                 sample = measure(
                     view,
@@ -166,4 +208,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_panel(33001, ARMS)

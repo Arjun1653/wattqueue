@@ -66,3 +66,33 @@ def test_measure_records_only_unavoidable_committed_breach(monkeypatch):
         measure(view, "interval", planner=planner)
     sample = measure(view, "interval", planner=planner, allow_committed_breaches=True)
     assert sample["committed_breaches"] == [(0, 10, 1)]
+
+
+def test_arrivals_share_release_budget_and_cannot_displace_critical_parent(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from reservation_experiment import arrival_locks
+
+    def job(key, duration, deadline, critical=False):
+        return Request(
+            id=key,
+            submission_min=0,
+            gpus=1,
+            estimate_w=5,
+            estimate_min=duration,
+            deadline_min=deadline,
+            critical=critical,
+        )
+
+    parents = [job(str(i), 5, 20, i == 3) for i in range(4)]
+    locked = tuple(Assignment(j, 5 * i, 5 * i + 5) for i, j in enumerate(parents))
+    first, second = job("first", 10, 10, True), job("second", 5, 20, True)
+    view = View(0, 20, 5, 1, 5, (), (*parents, first, second), ())
+    parent = Plan(locked, (), "feasible")
+    chosen = arrival_locks(view, parent, locked)
+    assert [(a.job.id, a.start) for a in chosen] == [("2", 10), ("3", 15), ("first", 0)]
+    # A spare slot later in the horizon is preferable to releasing any promise.
+    later = second.model_copy(update={"deadline_min": 25})
+    extended = replace(view, horizon=25, queue=(*parents, later))
+    assert arrival_locks(extended, parent, locked) == (*locked, Assignment(later, 20, 25))
+    blocked = replace(view, queue=(parents[3], second), now=15)
+    assert arrival_locks(blocked, parent, locked[-1:]) == locked[-1:]
