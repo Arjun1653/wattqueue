@@ -48,6 +48,7 @@ def measure(
     *,
     limit: float = 1.0,
     include_starts: bool = False,
+    allow_committed_breaches: bool = False,
     planner=optimize,
 ) -> dict:
     solve_seconds = 0.0
@@ -66,7 +67,7 @@ def measure(
         solution = planner(view, formulation=formulation, limit=limit)
     breaches = validate(view, solution.plan)
     elapsed = perf_counter() - start
-    if breaches:
+    if breaches and not allow_committed_breaches:
         raise ValueError("unexpected power breach on the synthetic workload")
     plan = solution.plan
     starts = {a.job.id: a.start for a in plan.scheduled}
@@ -94,6 +95,7 @@ def measure(
         "elapsed_s": elapsed,
         "solver_s": solve_seconds,
         "other_s": elapsed - solve_seconds,
+        **({"committed_breaches": breaches} if allow_committed_breaches else {}),
         "quality": quality,
         **({"starts": starts} if include_starts else {}),
     }

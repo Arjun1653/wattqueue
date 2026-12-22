@@ -42,7 +42,7 @@ def complete(view: View, scheduled: list[Assignment], remaining: list[Request]) 
     return Plan(tuple(scheduled), tuple(deferred), "heuristic")
 
 
-def score(view: View, plan: Plan) -> tuple:
+def score(view: View, plan: Plan, previous: dict[str, int] | None = None) -> tuple:
     items = {a.job.id: a for a in plan.scheduled}
     misses = critical_misses = lateness = wait = 0
     starts = []
@@ -56,10 +56,14 @@ def score(view: View, plan: Plan) -> tuple:
         lateness += max(0, end - job.deadline_min)
         wait += start - job.submission_min
         starts.append(start)
-    return critical_misses, misses, lateness, wait, *starts
+    changes = sum(
+        job_id not in items or items[job_id].start != start
+        for job_id, start in (previous or {}).items()
+    )
+    return critical_misses, misses, lateness, wait, changes, *starts
 
 
-def hint(view: View) -> Plan:
+def hint(view: View, previous: dict[str, int] | None = None) -> Plan:
     plans = []
     for critical_first in (False, True):
         for weight in (0, 1, 3):
@@ -82,19 +86,27 @@ def hint(view: View) -> Plan:
                 else:
                     remaining.append(job)
             plans.append(complete(view, scheduled, remaining))
-    return min(plans, key=lambda plan: score(view, plan))
+    return min(plans, key=lambda plan: score(view, plan, previous))
 
 
-def candidate(view: View, *, limit: float, formulation: str = "interval") -> Solution:
-    seed = hint(view)
-    solved = optimize(view, limit=limit, formulation=formulation, initial_plan=seed)
+def candidate(
+    view: View,
+    *,
+    limit: float,
+    formulation: str = "interval",
+    previous: dict[str, int] | None = None,
+) -> Solution:
+    seed = hint(view, previous)
+    solved = optimize(
+        view, limit=limit, formulation=formulation, initial_plan=seed, previous=previous
+    )
     if solved.plan.status == "optimal":
         return solved
     deferred = set(solved.plan.deferred)
     repaired = complete(
         view, list(solved.plan.scheduled), [j for j in view.queue if j.id in deferred]
     )
-    best = min((solved.plan, seed, repaired), key=lambda plan: score(view, plan))
+    best = min((solved.plan, seed, repaired), key=lambda plan: score(view, plan, previous))
     if best is solved.plan:
         return solved
     validate(view, best)

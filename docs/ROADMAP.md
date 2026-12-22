@@ -37,7 +37,7 @@ Keep typed contracts, the outcome-owning event clock, planning, independent vali
 
 ### Resume here
 
-Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. The stage traces and frozen-candidate validation are complete. Next, test protecting selected on-time reservations when replanning under a latency budget, measuring which unprotected jobs absorb delay. Freeze the protection rule before opening another seed panel.
+Keep historical MIT training and scheduling experiments pending explicit source permission. Once permitted, reconcile scheduler elapsed time with DCGM execution seconds, audit per-device sampling duration and freeze the normalization and temporal split manifest before fitting historical models. The frozen-budget validation on fresh mixed queues missed the latency and quality targets. Keep 0.2 experimental. The reservation-protection experiment is complete; investigate protecting newly arriving critical work without unacceptable disruption to prior promises before proposing any default change. Freeze a new rule and fresh seed panel before evaluating it.
 
 ### Performance diagnostic
 
@@ -68,3 +68,7 @@ Run `uv run --locked python scripts/validate_interval_budget.py` on 64-bit Windo
 Both diagnostic cases exhaust the ordinary-miss objective before reaching lateness or waiting. A constructive hint and a feasible completion pass at allowance 0.1 eliminated deferrals and restored the eight diagnostic jobs' deadlines. On independent seeds 32001–32024 the candidate reached 1.390 s p95 (0/48 over two seconds). It met 1,021 deadlines and deferred no jobs. The original 1.0 comparator met 1,028 and deferred 32. Critical on-time identities matched. Strict overall deadline preservation failed; the candidate remains experimental. All 28 tests passed, including stage reporting and validated-hint fallback. GitHub Actions passed for the published fresh-seed study at `ef0622c`.
 
 See the [diagnosis, experiment commands and results](experiments/solver-stage-diagnosis.md).
+
+### Reservation protection through replanning
+
+On 24 synthetic overrun-and-arrival workloads, protected 0.1 reached 0.928 s p95 and retained all 801 selected exact starts and deadlines. Compared with unprotected 0.1, it gained 48 and lost 114 planned deadlines, including 13 critical arrivals lost. The original 1.0 reference met 78 more deadlines net but took 6.273 s p95 and deferred 61 jobs. One seed has an unavoidable committed power breach after the overrun; no new admission may overlap it. The full suite passed 31 tests and Ruff passed. The default planner was not changed. See the [protocol, cohort trade-offs and linked samples](experiments/reservation-protection.md).
